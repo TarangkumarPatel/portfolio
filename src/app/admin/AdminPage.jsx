@@ -282,6 +282,7 @@ const AdminPage = () => {
       formData.append('mobile', mobileBlob, 'avatar-mobile.jpg');
       const res = await fetch('/api/admin/profile', { method: 'POST', body: formData });
       if (!res.ok) {
+        if (res.status === 413) throw new Error('Image is too large to upload. Try a smaller photo.');
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || `Upload failed (HTTP ${res.status})`);
       }
