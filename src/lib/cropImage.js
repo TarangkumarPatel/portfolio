@@ -8,29 +8,36 @@ function loadImage(src) {
   });
 }
 
-export async function getCroppedImageBlob(imageSrc, croppedAreaPixels, mimeType = 'image/jpeg') {
-  const image = await loadImage(imageSrc);
-  const canvas = document.createElement('canvas');
-  canvas.width = croppedAreaPixels.width;
-  canvas.height = croppedAreaPixels.height;
-  const ctx = canvas.getContext('2d');
+// Cropped avatars are displayed at a few hundred CSS pixels, so 1200px on the
+// longest side is plenty even for 3x displays. Without this cap, full-resolution
+// camera photos produce multi-MB JPEGs that exceed Vercel's 4.5MB request limit (HTTP 413).
+const MAX_OUTPUT_DIMENSION = 1200;
 
-  ctx.drawImage(
-    image,
-    croppedAreaPixels.x,
-    croppedAreaPixels.y,
-    croppedAreaPixels.width,
-    croppedAreaPixels.height,
-    0,
-    0,
-    croppedAreaPixels.width,
-    croppedAreaPixels.height
-  );
+export async function getCroppedImageBlob(
+  imageSrc,
+  croppedAreaPixels,
+  mimeType = 'image/jpeg',
+  { maxDimension = MAX_OUTPUT_DIMENSION, quality = 0.85 } = {}
+) {
+  const image = await loadImage(imageSrc);
+  const { x, y, width, height } = croppedAreaPixels;
+  const scale = Math.min(1, maxDimension / Math.max(width, height));
+  const outWidth = Math.max(1, Math.round(width * scale));
+  const outHeight = Math.max(1, Math.round(height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outWidth;
+  canvas.height = outHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  ctx.drawImage(image, x, y, width, height, 0, 0, outWidth, outHeight);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error('Canvas is empty'));
-    }, mimeType, 0.92);
+    }, mimeType, quality);
   });
 }
